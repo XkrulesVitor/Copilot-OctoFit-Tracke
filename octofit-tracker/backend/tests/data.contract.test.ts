@@ -41,6 +41,10 @@ describe('OctoFit data contract', () => {
     expect(error?.errors.focus).toBeDefined();
     expect(error?.errors.minutes).toBeDefined();
     expect(error?.errors.difficulty).toBeDefined();
+    expect(new Workout({ title: 'Mobility', focus: 'mobility', minutes: 15, difficulty: 'easy' }).validateSync()).toBeUndefined();
+    expect(new Workout({ title: 'Invalid', focus: 'unknown', minutes: 15, difficulty: 'extreme' }).validateSync()?.errors.focus).toBeDefined();
+    expect(new Workout({ title: 'Invalid', focus: 'endurance', minutes: 15, difficulty: 'extreme' }).validateSync()?.errors.difficulty).toBeDefined();
+    expect(new User({ name: 'Mona', email: 'mona@example.com', fitnessGoal: 'unknown' }).validateSync()?.errors.fitnessGoal).toBeDefined();
   });
 
   it('seeds representative data for all four capabilities idempotently', async () => {
