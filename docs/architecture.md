@@ -28,22 +28,25 @@ OctoFit Tracker is a three-tier application for a school fitness program. The st
 
 ## Implementation decisions
 
-Record your plan here before editing code.
+- Presentation tier decision: Keep route-specific React components focused on rendering and use the shared API client for relative `/api` requests. Each capability exposes accessible loading, error, empty, and success states.
+- Logic tier decision: Keep API behavior in explicit service functions called by thin Express routes. Validate request shape and references in the service layer, returning deliberate 4xx responses for invalid or missing resources.
+- Data tier decision: Express required fields, basic constraints, and defaults in the Mongoose schemas; keep stable demo records idempotent through seed upserts without clearing unrelated data.
+- Activity tracking approach: Accept `userId`, `teamId`, `type`, and positive `minutes`; validate ObjectId syntax and that both records exist before creating an activity. Store references, trimmed type, minutes, computed points (one point per minute), and the creation timestamp.
+- Team management approach: Require non-empty `name` and `mascot`, default missing members to an empty array, validate member IDs and existence, and return created/listed team fields.
+- Leaderboard approach: Aggregate activity points by team, associate totals with team names, sort descending by points (team name breaks ties), then assign 1-based ranks.
+- Workout suggestions approach: Find the requested user by normalized email, use their latest activity when available or their fitness goal otherwise, order matching workouts first, and include a reason for each suggestion. Return 404 for an unknown user.
 
-- Presentation tier decision:
-- Logic tier decision:
-- Data tier decision:
-- Activity tracking approach:
-- Team management approach:
-- Leaderboard approach:
-- Workout suggestions approach:
+## Smallest safe implementation order
+
+1. Establish the data contract first: model required fields, defaults, and seed upsert behavior. Keep the seed non-destructive and verify that moving a seeded user removes only that user's membership from the previous team.
+2. Implement each API capability in the service layer, then keep its Express route limited to request/response handling. Start with activity and team validation, then leaderboard aggregation, then user-specific workout suggestions.
+3. Implement or update the React route components against the shared API client. Verify loading, error, empty, and success states for each capability without moving API or persistence logic into the presentation tier.
+4. Run the focused contract suites, then the complete backend and frontend suites and both builds. Do not expand scope into authentication.
 
 ## Test plan
 
-Record the commands you run and what each failure means.
-
-- Data-tier command: `npm run test:data --prefix octofit-tracker/backend`
-- API command: `npm run test:api --prefix octofit-tracker/backend`
-- Frontend command: `npm test --prefix octofit-tracker/frontend`
-- Backend build command: `npm run build --prefix octofit-tracker/backend`
-- Frontend build command: `npm run build --prefix octofit-tracker/frontend`
+- Data contract: `npm run test:data --prefix octofit-tracker/backend` — baseline passed (5 tests). Failures indicate model validation/defaults or idempotent seed behavior do not meet the data contract.
+- API contract: `MONGOMS_SYSTEM_BINARY=/usr/bin/mongod npm run test:api --prefix octofit-tracker/backend` — baseline passed (4 tests). Failures indicate request validation/status codes, persistence/listing, leaderboard aggregation/ranking, or user-specific workout suggestions violate the API contract. In this environment the unmodified `npm test --prefix octofit-tracker/backend` command timed out while starting `MongoMemoryServer` (4 API tests skipped), then reported a teardown error because the server instance was never created; using the installed system MongoDB binary avoids that startup failure.
+- Presentation contract: `npm test --prefix octofit-tracker/frontend` — baseline passed (15 tests). Failures indicate a route does not fetch/render its API response or misses accessible loading, empty, or error states.
+- Backend build: `npm run build --prefix octofit-tracker/backend` — baseline passed. Failures indicate backend TypeScript compilation or type checking errors.
+- Frontend build: `npm run build --prefix octofit-tracker/frontend` — baseline passed. Failures indicate frontend TypeScript or Vite production-build errors.
