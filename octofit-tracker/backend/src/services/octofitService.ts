@@ -55,7 +55,9 @@ export async function createTeam(input: unknown) {
   if (rawMembers.some((member) => typeof member !== 'string' || !mongoose.isValidObjectId(member))) {
     throw httpError(400, 'Every member must have a valid ID');
   }
-  const memberIds = rawMembers as string[];
+  const memberIds = (rawMembers as string[]).map((memberId) =>
+    new mongoose.Types.ObjectId(memberId).toHexString(),
+  );
   if (new Set(memberIds).size !== memberIds.length) throw httpError(400, 'Team members must be unique');
 
   const users = await User.find({ _id: { $in: memberIds } }).select('_id team').lean();
