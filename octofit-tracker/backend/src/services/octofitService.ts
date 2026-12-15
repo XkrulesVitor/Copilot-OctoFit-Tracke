@@ -56,10 +56,34 @@ export async function createTeam(input: unknown) {
     throw httpError(400, 'Every member must have a valid ID');
   }
   const memberIds = rawMembers as string[];
-  const memberCount = await User.countDocuments({ _id: { $in: memberIds } });
-  if (memberCount !== memberIds.length) throw httpError(404, 'One or more team members were not found');
+  if (new Set(memberIds).size !== memberIds.length) throw httpError(400, 'Team members must be unique');
+
+  const users = await User.find({ _id: { $in: memberIds } }).select('_id team').lean();
+  if (users.length !== memberIds.length) throw httpError(404, 'One or more team members were not found');
+
+  const existingMembership = memberIds.length
+    ? await Team.exists({ members: { $in: memberIds } })
+    : null;
+  if (users.some((user) => user.team) || existingMembership) {
+    throw httpError(409, 'One or more team members already belong to a team');
+  }
 
   const team = await Team.create({ name: input.name.trim(), mascot: input.mascot.trim(), members: memberIds });
+  try {
+    const assignment = await User.updateMany(
+      { _id: { $in: memberIds }, team: null },
+      { $set: { team: team._id } },
+    );
+    if (assignment.matchedCount !== memberIds.length) {
+      throw httpError(409, 'One or more team members already belong to a team');
+    }
+  } catch (error) {
+    await Promise.all([
+      User.updateMany({ _id: { $in: memberIds }, team: team._id }, { $unset: { team: 1 } }),
+      Team.deleteOne({ _id: team._id }),
+    ]);
+    throw error;
+  }
   return team.toObject();
 }
 
@@ -80,7 +104,7 @@ export async function getLeaderboard() {
 }
 
 export async function suggestWorkouts(userEmail: string) {
-  const email = decodeURIComponent(userEmail).trim().toLowerCase();
+  const email = userEmail.trim().toLowerCase();
   const user = await User.findOne({ email }).lean();
   if (!user) throw httpError(404, 'User not found');
 
@@ -102,9 +126,13 @@ export async function suggestWorkouts(userEmail: string) {
 
   return ordered.map((workout) => ({
     ...workout,
-    reason: recentActivity
-      ? `Matches your recent ${recentActivity.type} activity and ${preferredFocus} focus.`
-      : `Matches your ${preferredFocus} fitness goal.`,
+    reason: workout.focus.toLowerCase() === preferredFocus
+      ? recentActivity
+        ? `Matches your recent ${recentActivity.type} activity and ${preferredFocus} focus.`
+        : `Matches your ${preferredFocus} fitness goal.`
+      : recentActivity
+        ? `Offers a different ${workout.focus} focus from your recent ${recentActivity.type} activity and ${preferredFocus} focus.`
+        : `Offers a different ${workout.focus} focus from your ${preferredFocus} fitness goal.`,
   }));
 }
 
