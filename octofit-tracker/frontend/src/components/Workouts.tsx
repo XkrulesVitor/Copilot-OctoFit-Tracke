@@ -16,15 +16,15 @@ export default function Workouts() {
   }, []);
 
   return (
-    <section>
-      <h2 className="h4">Workout suggestions</h2>
-      {loading && <p role="status">Loading workout suggestions...</p>}
-      {error && <p role="alert">{error}</p>}
-      {!loading && !error && suggestions.length === 0 && <p>No workout suggestions found.</p>}
+    <section className="route-view">
+      <h2 className="route-title">Workout suggestions</h2>
+      {loading && <p className="state-message state-loading" role="status">Loading workout suggestions...</p>}
+      {error && <p className="state-message state-error" role="alert">{error}</p>}
+      {!loading && !error && suggestions.length === 0 && <p className="state-message state-empty">No workout suggestions found.</p>}
       {!loading && !error && suggestions.length > 0 && (
-        <ul className="list-group">
+        <ul className="list-group data-list">
           {suggestions.map((suggestion, index) => (
-            <li className="list-group-item" key={index}>
+            <li className="list-group-item data-row" key={index}>
               <strong>{suggestion.title}</strong>{suggestion.reason ? ` - ${suggestion.reason}` : ''}
             </li>
           ))}

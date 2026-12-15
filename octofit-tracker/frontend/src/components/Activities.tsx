@@ -16,15 +16,15 @@ export default function Activities() {
   }, []);
 
   return (
-    <section>
-      <h2 className="h4">Activities</h2>
-      {loading && <p role="status">Loading activities...</p>}
-      {error && <p role="alert">{error}</p>}
-      {!loading && !error && activities.length === 0 && <p>No activities found.</p>}
+    <section className="route-view">
+      <h2 className="route-title">Activities</h2>
+      {loading && <p className="state-message state-loading" role="status">Loading activities...</p>}
+      {error && <p className="state-message state-error" role="alert">{error}</p>}
+      {!loading && !error && activities.length === 0 && <p className="state-message state-empty">No activities found.</p>}
       {!loading && !error && activities.length > 0 && (
-        <ul className="list-group">
+        <ul className="list-group data-list">
           {activities.map((activity, index) => (
-            <li className="list-group-item" key={index}>
+            <li className="list-group-item data-row" key={index}>
               {activity.type}{activity.minutes ? ` - ${activity.minutes} minutes` : ''}{activity.points ? ` - ${activity.points} points` : ''}
             </li>
           ))}
